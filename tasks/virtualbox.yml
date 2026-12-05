@@ -1,33 +1,33 @@
 ---
-
 - name: Ensure open-vm-tools are not installed on a VirtualBox guest (Debian/RedHat)
-  package:
-    name: [ "open-vm-tools" ]
+  ansible.builtin.package:
+    name: ["open-vm-tools"]
     state: absent
 
 - name: Ensure correct kernel headers are installed (Debian)
-  shell: "apt-get -y install linux-headers-$(uname -r)"
-  args:
-    warn: False
-  when: ansible_os_family == 'Debian'
+  ansible.builtin.apt:
+    name: "linux-headers-{{ ansible_facts['kernel'] }}"
+    state: present
+  when: ansible_facts['os_family'] == 'Debian'
 
 - name: Install required build packages for VirtualBox guest install (Debian)
-  package:
-    name: [ "build-essential", "dkms" ]
-  when: ansible_os_family == 'Debian'
+  ansible.builtin.package:
+    name: ["build-essential", "dkms"]
+  when: ansible_facts['os_family'] == 'Debian'
 
 - name: Install required build packages for VirtualBox guest install (RedHat)
-  yum:
-    name: [ "gcc", "kernel-devel", "kernel-headers", "bzip2", "tar", "elfutils-libelf-devel", "make" ]
+  ansible.builtin.dnf:
+    name: ["gcc", "kernel-devel", "kernel-headers", "bzip2", "tar", "elfutils-libelf-devel", "make"]
     state: present
-  when: ansible_os_family == 'RedHat'
+  when: ansible_facts['os_family'] == 'RedHat'
 
 - name: Get VirtualBox version (Debian/RedHat)
-  shell: cat /home/vagrant/.vbox_version
+  ansible.builtin.command: cat /home/vagrant/.vbox_version
+  changed_when: false
   register: virtualbox_version
 
 - name: Mount VirtualBox guest additions ISO (Debian/RedHat)
-  mount:
+  ansible.posix.mount:
     name: /tmp/vbox
     src: "/home/vagrant/VBoxGuestAdditions_{{ virtualbox_version.stdout }}.iso"
     opts: loop
@@ -35,35 +35,37 @@
     fstype: iso9660
 
 - name: Run VirtualBox guest additions installation (Debian/RedHat)
-  shell: sh /tmp/vbox/VBoxLinuxAdditions.run
-  failed_when: false
+  ansible.builtin.command: sh /tmp/vbox/VBoxLinuxAdditions.run
+  changed_when: true
 
 - name: Unmount VirtualBox guest additions ISO (Debian/RedHat)
-  mount:
+  ansible.posix.mount:
     name: /tmp/vbox
     src: "/home/vagrant/VBoxGuestAdditions_{{ virtualbox_version.stdout }}.iso"
     state: absent
     fstype: iso9660
 
 - name: Delete VirtualBox guest additions ISO (Debian/RedHat)
-  file:
+  ansible.builtin.file:
     path: "/home/vagrant/VBoxGuestAdditions_{{ virtualbox_version.stdout }}.iso"
     state: absent
 
 - name: Remove kernel headers installed for VirtualBox guest install (Debian)
-  shell: "apt-get -y purge linux-headers-$(uname -r)"
-  args:
-    warn: False
-  when: ansible_os_family == 'Debian' and (packer_remove_build_tools == True or packer_remove_build_tools == "true" or packer_remove_build_tools == "yes")
+  ansible.builtin.apt:
+    name: "linux-headers-{{ ansible_facts['kernel'] }}"
+    state: absent
+    purge: true
+  when: ansible_facts['os_family'] == 'Debian' and (packer_remove_build_tools | bool)
 
 - name: Remove required build packages for VirtualBox guest install (Debian)
-  apt:
-    name: [ "build-essential", "dkms" ]
-    purge: yes
-  when: ansible_os_family == 'Debian' and (packer_remove_build_tools == True or packer_remove_build_tools == "true" or packer_remove_build_tools == "yes")
+  ansible.builtin.apt:
+    name: ["build-essential", "dkms"]
+    purge: true
+    state: absent
+  when: ansible_facts['os_family'] == 'Debian' and (packer_remove_build_tools | bool)
 
 - name: Remove required build packages for VirtualBox guest install (RedHat)
-  yum:
-    name: [ "gcc", "kernel-devel", "kernel-headers", "dkms", "bzip2", "make", "elfutils-libelf-devel" ]
+  ansible.builtin.dnf:
+    name: ["gcc", "kernel-devel", "kernel-headers", "dkms", "bzip2", "make", "elfutils-libelf-devel"]
     state: removed
-  when: ansible_os_family == 'RedHat' and (packer_remove_build_tools == True or packer_remove_build_tools == "true" or packer_remove_build_tools == "yes")
+  when: ansible_facts['os_family'] == 'RedHat' and (packer_remove_build_tools | bool)

@@ -1,14 +1,13 @@
 ---
-
 # Create vagrant group
 - name: Add the vagrant group
-  group:
+  ansible.builtin.group:
     name: vagrant
     state: present
 
 # Create vagrant user
 - name: Add the vagrant user
-  user:
+  ansible.builtin.user:
     name: vagrant
     password: "$6$kwaVyX9n$PuWvS.cg1Qz43otDpIKoVcURk9yk5PwQRk6UkheOjvZ1tM5/FolYlET2n7.VRwvTFeX/eWFKY45FzqPtOBnC0."
     group: vagrant
@@ -18,25 +17,25 @@
 
 # Vagrant SSH configuration.
 - name: Configure Vagrant .ssh directory
-  file:
+  ansible.builtin.file:
     path: /home/vagrant/.ssh
     state: directory
     owner: vagrant
     group: vagrant
-    mode: 0700
+    mode: "0700"
 
 - name: Get Vagrant's public key
-  get_url:
+  ansible.builtin.get_url:
     url: https://github.com/mitchellh/vagrant/raw/master/keys/vagrant.pub
     dest: /home/vagrant/.ssh/authorized_keys
     owner: vagrant
     group: vagrant
-    mode: 0600
+    mode: "0600"
 
 - name: Allow password less sudo for vagrant
-  copy:
+  ansible.builtin.copy:
     dest: "/etc/sudoers.d/vagrant"
-    mode: 0440
+    mode: "0440"
     owner: root
     group: root
     content: |

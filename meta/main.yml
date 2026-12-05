@@ -3,15 +3,15 @@ galaxy_info:
   author: Jeroen Geusebroek
   description: Ansible role used to provision packer builds
   license: "license (BSD, MIT)"
-  min_ansible_version: 2.5
+  min_ansible_version: "2.16"
   platforms:
-  - name: EL
-    versions:
+    - name: EL
+      versions:
         - all
-  - name: Debian
-    versions:
+    - name: Debian
+      versions:
         - all
-  - name: Ubuntu
-    versions:
+    - name: Ubuntu
+      versions:
         - all
-  galaxy_tags: [ "packer", "cloud" ]
+  galaxy_tags: ["packer", "cloud"]

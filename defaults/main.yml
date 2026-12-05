@@ -1,25 +1,28 @@
 ---
 
 # By default do not update OS
-packer_update_os: False
+packer_update_os: false
 
 # Comma seperated list of packages to be installed
 packer_install_packages: ""
 
 # Remove OpenSSH Host Keys to force new host SSH keys on first start
-packer_unique_host_ssh_key: True
+packer_unique_host_ssh_key: true
 
 # Configure for Vagrant use
-packer_configure_vagrant: False
+packer_configure_vagrant: false
 
 # Install guest tools by default
-packer_install_guest_tools: True
+packer_install_guest_tools: true
 
 # Remove build tools after the guest tools are installed
-packer_remove_build_tools: True
+packer_remove_build_tools: true
 
 # Default to open-vm-tools supplied by the distribution
 packer_vmware_vm_tools: dist
 
 # Overwrite motd with image build date
-packer_configure_motd: True
+packer_configure_motd: true
+
+# Clear the build VM identity for clones; do not reboot the source afterwards.
+packer_clear_machine_id: true

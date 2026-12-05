@@ -1,4 +1,3 @@
 ----------------------------------------------------------------
-  {{ansible_distribution}} {{ansible_distribution_version}}{{ "built: ".rjust(65 - (ansible_distribution|length + ansible_distribution_version|length) - 16) + lookup('pipe','date +%Y-%m-%d') }}
+  {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }} built: {{ ansible_facts['date_time']['date'] }}
 ----------------------------------------------------------------
-

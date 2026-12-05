@@ -1,85 +1,119 @@
 ---
-
 # Import OS specific tasks
-- import_tasks: configure-Debian.yml
-  when: ansible_os_family == 'Debian'
+- name: Run configure-Debian tasks
+  ansible.builtin.import_tasks: configure-Debian.yml
+  when: ansible_facts['os_family'] == 'Debian'
 
-- import_tasks: configure-RedHat.yml
-  when: ansible_os_family == 'RedHat'
+- name: Run configure-RedHat tasks
+  ansible.builtin.import_tasks: configure-RedHat.yml
+  when: ansible_facts['os_family'] == 'RedHat'
 
 - name: Configure SSH daemon (Redhat/Debian)
-  lineinfile:
+  ansible.builtin.lineinfile:
     dest: /etc/ssh/sshd_config
     regexp: "{{ item.regexp }}"
     line: "{{ item.line }}"
     state: present
-  with_items:
-    - regexp: '^UseDNS'
-      line: 'UseDNS no'
-    - regexp: '^GSSAPIAuthentication'
-      line: 'GSSAPIAuthentication no'
+  loop:
+    - regexp: "^UseDNS"
+      line: "UseDNS no"
+    - regexp: "^GSSAPIAuthentication"
+      line: "GSSAPIAuthentication no"
 
 - name: Remove 127.0.1.1 from /etc/hosts
-  lineinfile:
+  ansible.builtin.lineinfile:
     dest: "{{ item }}"
-    regexp: "^127.0.1.1"
+    regexp: '^127\.0\.1\.1\s'
     state: absent
-  with_items:
-      - /etc/cloud/templates/hosts.debian.tmpl
-      - /etc/hosts
+  loop:
+    - /etc/cloud/templates/hosts.debian.tmpl
+    - /etc/hosts
 
 - name: Record box build date
-  copy:
+  ansible.builtin.copy:
     dest: "/etc/build_date"
-    mode: 0644
+    mode: "0644"
     owner: root
     group: root
-    content: "{{ ansible_date_time.date }}"
+    content: "{{ ansible_facts['date_time'].date }}"
 
-- find:
+- name: Find OpenSSH host keys
+  ansible.builtin.find:
     paths: /etc/ssh
-    patterns: "*key*"
+    patterns: "ssh_host_*_key*"
   register: keys_to_delete
-  when: packer_unique_host_ssh_key == True or packer_unique_host_ssh_key == "true" or packer_unique_host_ssh_key == "yes"
+  when: packer_unique_host_ssh_key | bool
 
 - name: Remove OpenSSH Host Keys so they are regenerated on first boot (Redhat/Debian)
-  file:
+  ansible.builtin.file:
     path: "{{ item.path }}"
     state: absent
-  with_items: "{{ keys_to_delete.files }}"
-  when: packer_unique_host_ssh_key == True or packer_unique_host_ssh_key == "true" or packer_unique_host_ssh_key == "yes"
+  loop: "{{ keys_to_delete.files }}"
+  when: packer_unique_host_ssh_key | bool
 
 - name: Install requested packages (Redhat/Debian)
-  package:
+  ansible.builtin.package:
     name: "{{ packer_install_packages.split(',') }}"
   when: packer_install_packages != ""
 
 # VMWare tools installation.
-- include_tasks: vmware.yml
-  when: ansible_virtualization_type == "VMware" and (packer_install_guest_tools == True or packer_install_guest_tools == "true" or packer_install_guest_tools == "yes")
+- name: Run vmware tasks
+  ansible.builtin.include_tasks: vmware.yml
+  when: ansible_facts['virtualization_type'] == "VMware" and (packer_install_guest_tools | bool)
 
 # VirtualBox tools installation.
 - name: Check if VirtualBox is running the guest VM.
-  stat: path=/home/vagrant/.vbox_version
+  ansible.builtin.stat:
+    path: /home/vagrant/.vbox_version
   register: virtualbox_check
-  when: packer_install_guest_tools == True or packer_install_guest_tools == "true" or packer_install_guest_tools == "yes"
+  when: packer_install_guest_tools | bool
 
-- include_tasks: virtualbox.yml
-  when: virtualbox_check.stat.exists and (packer_install_guest_tools == True or packer_install_guest_tools == "true" or packer_install_guest_tools == "yes")
+- name: Run virtualbox tasks
+  ansible.builtin.include_tasks: virtualbox.yml
+  when: (virtualbox_check.stat.exists | default(false)) and (packer_install_guest_tools | bool)
 
 # Vagrant
-- import_tasks: vagrant.yml
-  when: packer_configure_vagrant == True or packer_configure_vagrant == "true" or packer_configure_vagrant == "yes"
+- name: Run vagrant tasks
+  ansible.builtin.import_tasks: vagrant.yml
+  when: packer_configure_vagrant | bool
 
 # Motd
-- import_tasks: motd.yml
-  when: packer_configure_motd == True
+- name: Run motd tasks
+  ansible.builtin.import_tasks: motd.yml
+  when: packer_configure_motd | bool
   tags: motd
 
 # Cleanup
 
-- import_tasks: cleanup-Debian.yml
-  when: ansible_os_family == 'Debian'
+- name: Run cleanup-Debian tasks
+  ansible.builtin.import_tasks: cleanup-Debian.yml
+  when: ansible_facts['os_family'] == 'Debian'
 
-- import_tasks: cleanup-RedHat.yml
-  when: ansible_os_family == 'RedHat'
+- name: Run cleanup-RedHat tasks
+  ansible.builtin.import_tasks: cleanup-RedHat.yml
+  when: ansible_facts['os_family'] == 'RedHat'
+
+- name: Clear machine ID for cloned images
+  ansible.builtin.copy:
+    dest: /etc/machine-id
+    content: ""
+    owner: root
+    group: root
+    mode: "0444"
+  when: packer_clear_machine_id | bool
+
+- name: Check D-Bus state directory
+  ansible.builtin.stat:
+    path: /var/lib/dbus
+  register: packer_dbus_directory
+  when: packer_clear_machine_id | bool
+
+- name: Use the system machine ID for D-Bus
+  ansible.builtin.file:
+    src: /etc/machine-id
+    dest: /var/lib/dbus/machine-id
+    state: link
+    force: true
+  when:
+    - packer_clear_machine_id | bool
+    - packer_dbus_directory.stat.isdir | default(false)

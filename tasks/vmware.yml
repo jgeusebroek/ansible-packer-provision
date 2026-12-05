@@ -1,7 +1,6 @@
 ---
-
 - name: Install open-vm-tools (Redhat/Debian)
-  package:
+  ansible.builtin.package:
     name: "open-vm-tools"
   when: packer_vmware_vm_tools == "dist"
 

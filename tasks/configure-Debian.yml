@@ -1,34 +1,46 @@
 ---
+- name: Update all packages to the latest version (Debian)
+  ansible.builtin.apt:
+    upgrade: dist
+    update_cache: true
+    cache_valid_time: 1800
+  when: packer_update_os | bool
 
-  - name: Update all packages to the latest version (Debian)
-    apt:
-      upgrade: dist
-      update_cache: yes
-      cache_valid_time: 1800
-    when: packer_update_os == True or packer_update_os == "true" or packer_update_os == "yes"
+- name: Configure OpenSSH host key generation before SSH starts (Debian)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/packer-ssh-hostkeys.service
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Generate missing OpenSSH host keys
+      Before=ssh.service sshd.service ssh.socket
 
-  - stat: path=/etc/rc.local
-    register: rc_local
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/bin/ssh-keygen -A
+      RemainAfterExit=yes
 
-  - name: Regenerate OpenSSH Host Key at boot using rc.local (Debian)
-    lineinfile:
-      path: /etc/rc.local
-      insertbefore: exit*
-      line: test -f /etc/ssh/ssh_host_dsa_key || /usr/bin/ssh-keygen -A
-    when: rc_local.stat.exists == True and (packer_unique_host_ssh_key == True or packer_unique_host_ssh_key == "true" or packer_unique_host_ssh_key == "yes")
+      [Install]
+      WantedBy=multi-user.target
+      RequiredBy=ssh.service sshd.service ssh.socket
+  when: packer_unique_host_ssh_key | bool
 
-  - name: Regenerate OpenSSH Host Key at boot using cron (Debian)
-    cron:
-      name: "Regenerate OpenSSH host key when missing and restart sshd"
-      special_time: reboot
-      job: "/usr/bin/test -f /etc/ssh/ssh_host_dsa_key || ( /usr/bin/ssh-keygen -A && sleep 10; systemctl restart sshd )"
-    when: rc_local.stat.exists == False and (packer_unique_host_ssh_key == True or packer_unique_host_ssh_key == "true" or packer_unique_host_ssh_key == "yes")
+- name: Enable OpenSSH host key generation on next boot (Debian)
+  ansible.builtin.systemd_service:
+    name: packer-ssh-hostkeys.service
+    daemon_reload: true
+    enabled: true
+  when: packer_unique_host_ssh_key | bool
 
-  - stat: path=/etc/apt/apt.conf.d/10periodic
-    register: periodic
+- name: Check periodic apt configuration (Debian)
+  ansible.builtin.stat:
+    path: /etc/apt/apt.conf.d/10periodic
+  register: periodic
 
-  - name: Disable periodic apt upgrades ny default (Debian)
-    lineinfile:
-      path: /etc/apt/apt.conf.d/10periodic
-      line: APT::Periodic::Enable "0";
-    when: periodic.stat.exists == True
+- name: Disable periodic apt upgrades by default (Debian)
+  ansible.builtin.lineinfile:
+    path: /etc/apt/apt.conf.d/10periodic
+    line: APT::Periodic::Enable "0";
+  when: periodic.stat.exists
