@@ -15,7 +15,12 @@
     content: |
       [Unit]
       Description=Generate missing OpenSSH host keys
-      Before=ssh.service sshd.service ssh.socket
+      # Socket units start before basic.target; avoid waiting for that target.
+      DefaultDependencies=no
+      Requires=sysinit.target
+      After=sysinit.target
+      Before=ssh.service sshd.service ssh.socket shutdown.target
+      Conflicts=shutdown.target
 
       [Service]
       Type=oneshot
