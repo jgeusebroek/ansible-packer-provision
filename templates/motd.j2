@@ -1,3 +1,6 @@
-----------------------------------------------------------------
-  {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }} built: {{ ansible_facts['date_time']['date'] }}
-----------------------------------------------------------------
+{% set os_label = ansible_facts['distribution'] ~ ' ' ~ ansible_facts['distribution_version'] %}
+{% set build_label = 'built: ' ~ ansible_facts['date_time']['date'] %}
+{% set width = [64, (os_label | length) + (build_label | length) + 5] | max %}
+{{ '-' * width }}
+  {{ os_label }}{{ ' ' * (width - (os_label | length) - (build_label | length) - 4) }}{{ build_label ~ '  ' }}
+{{ '-' * width }}
